@@ -25,8 +25,10 @@ class PlayImplOfOAuthHttpClient(ws: WSClient)(implicit ec: ExecutionContext) ext
   private def oAuthResponse[T](r: WSResponse): String = r.status match {
     case errorCode if errorCode >= 400 =>
       // try to get error if we received an error doc (Google does this)
-      Try(read[Error](r.body: String)).map { e =>
-        throw new OAuthException(s"Error when calling OAuth provider: ${e.message}")
+
+      Try(read[Error](r.body: String)).toOption.map {
+        case Error(message, errorType, errorDescription) =>
+          throw new OAuthException(s"Error when calling OAuth provider: $message, type: $errorType, description: $errorDescription")
       }.getOrElse {
         throw new OAuthException(s"Unknown error when calling OAuth provider [status=$errorCode, body=${r.body}]")
       }

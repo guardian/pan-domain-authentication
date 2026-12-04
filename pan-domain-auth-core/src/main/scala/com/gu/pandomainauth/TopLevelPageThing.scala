@@ -26,10 +26,11 @@ object PagePlanners {
   def apply[F[_] : Monad](
                            settingsRefresher: PanDomainAuthSettingsRefresher,
                            appSpecifics: OAuthInteractions.AppSpecifics[F],
-                           twoFactorAuthChecker: Option[TwoFactorAuthChecker[F]]
+                           twoFactorAuthChecker: Option[TwoFactorAuthChecker[F]],
+                           discoveryDocument: () => DiscoveryDocument
                          )(implicit authStatus: AuthStatusFromRequest): PagePlanners[F] =
     PagePlanners(
-      OAuthInteractions(settingsRefresher.system, settingsRefresher.settings.oAuthSettings, appSpecifics),
+      OAuthInteractions(settingsRefresher.system, settingsRefresher.settings.oAuthSettings, appSpecifics, discoveryDocument),
       twoFactorAuthChecker
     )
 }

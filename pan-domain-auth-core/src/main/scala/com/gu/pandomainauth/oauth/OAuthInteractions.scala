@@ -17,22 +17,21 @@ object OAuthInteractions {
   def apply[F[_] : Monad](
     system: String,
     oAuthSettings: OAuthSettings,
-    appSpecifics: AppSpecifics[F]
+    appSpecifics: AppSpecifics[F],
+    discoveryDocument: () => DiscoveryDocument
   ): OAuthInteractions[F] = {
-    val ddCache = DiscoveryDocument.Cache
-
     new OAuthInteractions(
       OAuthUrl(
         oAuthSettings.clientId,
         appSpecifics.authCallbackUrl,
         organizationDomain = Some("guardian.co.uk"), // TODO configure this via oAuthSettings, ie the .settings file
-        authorizationEndpoint = () => ddCache.get().authorizationEndpoint
+        authorizationEndpoint = () => discoveryDocument().authorizationEndpoint
       ),
       new OAuthCodeToUser(
         TokenRequestParamsGenerator(oAuthSettings, appSpecifics.authCallbackUrl),
         system,
         appSpecifics.httpClient,
-        () => ddCache.get()
+        discoveryDocument
       )
     )
 

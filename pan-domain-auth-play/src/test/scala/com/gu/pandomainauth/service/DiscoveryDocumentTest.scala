@@ -1,16 +1,15 @@
 package com.gu.pandomainauth.service
 
-import com.gu.pandomainauth.oauth.DiscoveryDocument
-import org.scalatest.concurrent.TimeLimits
+import cats.Id
+import com.gu.pandomainauth.oauth.{DiscoveryDocument, OAuthHttpClient}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.time.SpanSugar.*
 
 import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
 import upickle.default.*
 
-class DiscoveryDocumentTest extends AnyFlatSpec with Matchers with TimeLimits {
+class DiscoveryDocumentTest extends AnyFlatSpec with Matchers {
 
   val typicalDiscoveryDocument: DiscoveryDocument = com.gu.pandomainauth.oauth.DiscoveryDocument(
     authorizationEndpoint = URI.create("https://accounts.google.com/o/oauth2/v2/auth"),
@@ -18,23 +17,29 @@ class DiscoveryDocumentTest extends AnyFlatSpec with Matchers with TimeLimits {
     userinfoEndpoint = URI.create("https://openidconnect.googleapis.com/v1/userinfo")
   )
 
+  val openidConf: String = new String(getClass.getResourceAsStream(s"/openid-configuration.sample.json").readAllBytes(), UTF_8)
+
   "Parser for Discovery Document" should "get the 3 fields we care about" in {
-    val openidConf = new String(getClass.getResourceAsStream(s"/openid-configuration.sample.json").readAllBytes(), UTF_8)
-
-    val discoveryDoc: DiscoveryDocument = read[DiscoveryDocument](openidConf)
-
-    discoveryDoc shouldEqual typicalDiscoveryDocument
+    read[DiscoveryDocument](openidConf) shouldEqual typicalDiscoveryDocument
   }
 
-  "General DiscoveryDocument.Cache" should "work well" in {
-    val cache = DiscoveryDocument.Cache
+  "DiscoveryDocument.GoogleDefaults" should "match the endpoints in Google's actual Discovery Document" in {
+    DiscoveryDocument.GoogleDefaults shouldEqual read[DiscoveryDocument](openidConf)
+  }
 
-    val discoveryDocument = cache.get() // First call will actually make an HTTP request
+  "DiscoveryDocument.fetch" should "GET the Discovery Document using the supplied OAuthHttpClient" in {
+    val discoveryDocumentUri = URI.create("https://accounts.google.com/.well-known/openid-configuration")
+    var requestedUris = Seq.empty[URI]
 
-    discoveryDocument shouldEqual typicalDiscoveryDocument // feel free to update the sample if this changes
-
-    failAfter(1.second) { // 'cache.get()' should be doing very little work now, this shouldn't take long!
-      for (_ <- 0 to 1000000) cache.get()
+    val httpClient = new OAuthHttpClient[Id] {
+      override def httpPost(uri: URI, bodyParams: Map[String, String]): Id[String] = fail("Should not POST")
+      override def httpGet(uri: URI, httpHeaders: Map[String, String]): Id[String] = {
+        requestedUris :+= uri
+        openidConf
+      }
     }
+
+    DiscoveryDocument.fetch(httpClient, discoveryDocumentUri) shouldEqual typicalDiscoveryDocument
+    requestedUris shouldEqual Seq(discoveryDocumentUri)
   }
 }

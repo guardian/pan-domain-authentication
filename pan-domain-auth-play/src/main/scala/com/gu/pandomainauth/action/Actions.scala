@@ -1,10 +1,10 @@
 package com.gu.pandomainauth.action
 
 import com.gu.pandomainauth.*
-import com.gu.pandomainauth.internal.PlayFrameworkAdapter
+import com.gu.pandomainauth.internal.{PlayFrameworkAdapter, RetryingFutureCache}
 import com.gu.pandomainauth.internal.planning.AuthStatusFromRequest
 import com.gu.pandomainauth.model.*
-import com.gu.pandomainauth.oauth.{OAuthCallbackPlanner, OAuthInteractions}
+import com.gu.pandomainauth.oauth.{DiscoveryDocument, OAuthCallbackPlanner, OAuthInteractions}
 import com.gu.pandomainauth.service.*
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter.*
@@ -15,6 +15,7 @@ import play.api.mvc.Results.*
 
 import java.net.URI
 import scala.concurrent.{ExecutionContext, Future}
+import scala.util.Failure
 
 class UserRequest[A](val user: User, request: Request[A]) extends WrappedRequest[A](request)
 
@@ -88,13 +89,27 @@ trait AuthActions {
     */
   lazy val applicationName: String = s"pan-domain-authentication-$system"
 
+  private val oAuthHttpClient = new PlayImplOfOAuthHttpClient(wsClient)
+
+  /**
+   * The Discovery Document is fetched in the background when the app starts. Until a fetch succeeds,
+   * Google's well-known endpoints are used instead, so users can still log in. A failed fetch is retried
+   * the next time the Discovery Document is needed (ie on the next login).
+   */
+  private val fetchedDiscoveryDocument: RetryingFutureCache[DiscoveryDocument] = new RetryingFutureCache(() =>
+    DiscoveryDocument.fetch(oAuthHttpClient, URI.create(settings.oAuthSettings.discoveryDocumentUrl)).andThen {
+      case Failure(e) => logger.warn("Failed to fetch OAuth Discovery Document, using Google defaults until a retry succeeds", e)
+    }
+  )
+
   val pageEndpointAuth: EndpointAuth.Page[RequestHeader, Result, Future] = new TopLevelPageThing(
     PagePlanners(
       panDomainSettings,
-      OAuthInteractions.AppSpecifics(new PlayImplOfOAuthHttpClient(wsClient), URI.create(authCallbackUrl)),
+      OAuthInteractions.AppSpecifics(oAuthHttpClient, URI.create(authCallbackUrl)),
       settings.google2FAGroupSettings.map { google2FAGroupSettings =>
         TwoFactorAuthChecker.wrapBlocking(new Google2FAGroupChecker(google2FAGroupSettings, panDomainSettings.s3BucketLoader, applicationName))
-      }
+      },
+      () => fetchedDiscoveryDocument.latestSuccess().getOrElse(DiscoveryDocument.GoogleDefaults)
     ),
     PlayFrameworkAdapter.responseModifier,
     new PlayFrameworkAdapter.PageResponses {
