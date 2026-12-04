@@ -6,12 +6,12 @@ import upickle.default.*
 case class JwtClaims(
   iss: String,
   sub: String,
-  azp: Option[String],
-  email: Option[String],
-  at_hash: Option[String], // https://github.com/guardian/pan-domain-authentication/pull/247
-  email_verified: Option[Boolean],
+  azp: Option[String] = None,
+  email: Option[String] = None,
+  at_hash: Option[String] = None, // https://github.com/guardian/pan-domain-authentication/pull/247
+  email_verified: Option[Boolean] = None,
   aud: String,
-  hd: Option[String],
+  hd: Option[String] = None,
   iat: Long,
   exp: Long
 )
