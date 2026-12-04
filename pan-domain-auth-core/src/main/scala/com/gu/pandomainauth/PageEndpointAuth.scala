@@ -35,13 +35,13 @@ object PagePlanners {
     )
 }
 
-class TopLevelPageThing[Req: RequestAdapter, Resp, F[_] : Monad](
+class PageEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
   pagePlanners: PagePlanners[F],
   responseModifier: ResponseModifier[Resp],
   responseAdapter: WebFrameworkAdapter.PageResponseAdapter[Resp],
   cookieResponses: CookieResponses,
   logoutResponse: Resp
-) extends TopLevelAuthThing[Req, PageEndpoint.RespType, PageEndpoint.RespMod, Resp, F](cookieResponses.pageEndpoint, responseModifier, pagePlanners.auth)
+) extends AbstractEndpointAuth[Req, PageEndpoint.RespType, PageEndpoint.RespMod, Resp, F](cookieResponses.pageEndpoint, responseModifier, pagePlanners.auth)
   with EndpointAuth.Page[Req, Resp, F] {
 
   override def handleWithholdAccess(pandaResp: PageEndpoint.RespType with WithholdAccess): Resp = pandaResp match {

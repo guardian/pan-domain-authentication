@@ -5,11 +5,11 @@ import com.gu.pandomainauth.internal.planning.{ApiEndpoint, AuthPlanner, AuthSta
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter.RequestAdapter
 
-class TopLevelApiThing[Req: RequestAdapter, Resp, F[_] : Monad](
+class ApiEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
   authPlanner: AuthPlanner[ApiEndpoint.RespType, ApiEndpoint.RespMod],
   responseModifier: WebFrameworkAdapter.ResponseModifier[Resp],
   responseAdapter: WebFrameworkAdapter.ApiResponseAdapter[Resp],
-) extends TopLevelAuthThing[Req, ApiEndpoint.RespType, ApiEndpoint.RespMod, Resp, F](
+) extends AbstractEndpointAuth[Req, ApiEndpoint.RespType, ApiEndpoint.RespMod, Resp, F](
   ApiEndpoint.respModReifier,
   responseModifier,
   authPlanner
@@ -20,11 +20,11 @@ class TopLevelApiThing[Req: RequestAdapter, Resp, F[_] : Monad](
   }
 }
 
-object TopLevelApiThing {
+object ApiEndpointAuth {
   def apply[Req: RequestAdapter, Resp, F[_] : Monad](
     responseModifier: WebFrameworkAdapter.ResponseModifier[Resp],
     responseAdapter: WebFrameworkAdapter.ApiResponseAdapter[Resp]
   )(
     implicit authStatusFromRequest: AuthStatusFromRequest
-  ) = new TopLevelApiThing[Req, Resp, F](new AuthPlanner[ApiEndpoint.RespType, ApiEndpoint.RespMod](ApiEndpointAuthStatusHandler), responseModifier, responseAdapter)
+  ) = new ApiEndpointAuth[Req, Resp, F](new AuthPlanner[ApiEndpoint.RespType, ApiEndpoint.RespMod](ApiEndpointAuthStatusHandler), responseModifier, responseAdapter)
 }

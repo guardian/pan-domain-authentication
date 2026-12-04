@@ -104,7 +104,7 @@ trait AuthActions {
     }
   )
 
-  lazy val pageEndpointAuth: EndpointAuth.Page[RequestHeader, Result, Future] = new TopLevelPageThing(
+  lazy val pageEndpointAuth: EndpointAuth.Page[RequestHeader, Result, Future] = new PageEndpointAuth(
     PagePlanners(
       panDomainSettings,
       OAuthInteractions.AppSpecifics(oAuthHttpClient, URI.create(authCallbackUrl)),
@@ -193,10 +193,10 @@ trait AuthActions {
     override def parser: BodyParser[AnyContent]               = AuthActions.this.controllerComponents.parsers.default
     override protected def executionContext: ExecutionContext = AuthActions.this.controllerComponents.executionContext
 
-    val endpointAuth: EndpointAuth[RequestHeader, Result, Future] = 
-      TopLevelApiThing(PlayFrameworkAdapter.responseModifier, PlayFrameworkAdapter.ApiResponses)
+    val apiEndpointAuth: EndpointAuth[RequestHeader, Result, Future] = 
+      ApiEndpointAuth(PlayFrameworkAdapter.responseModifier, PlayFrameworkAdapter.ApiResponses)
 
     def authenticateRequest(request: RequestHeader)(produceResultGivenAuthedUser: User => Future[Result]): Future[Result] =
-      endpointAuth.authenticateRequest(request)(produceResultGivenAuthedUser)
+      apiEndpointAuth.authenticateRequest(request)(produceResultGivenAuthedUser)
   }
 }

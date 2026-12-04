@@ -8,7 +8,7 @@ import com.gu.pandomainauth.model.User
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter.{RequestAdapter, RichRequest}
 
-abstract class TopLevelAuthThing[
+abstract class AbstractEndpointAuth[
   Req: RequestAdapter,
   RespType, RespMod,
   Resp,
