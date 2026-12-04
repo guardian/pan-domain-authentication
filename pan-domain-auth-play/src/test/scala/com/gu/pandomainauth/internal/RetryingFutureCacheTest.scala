@@ -5,14 +5,18 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.atomic.AtomicInteger
-import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.{Future, Promise}
+import scala.concurrent.{ExecutionContext, Future, Promise}
 
 class RetryingFutureCacheTest extends AnyFlatSpec with Matchers with ScalaFutures {
+
+  // Runs each load synchronously, so a load that fails has already failed by the time the constructor
+  // returns. Otherwise these tests would race the initial load.
+  private implicit val ec: ExecutionContext = ExecutionContext.parasitic
 
   "RetryingFutureCache" should "start loading immediately, and not reload after a successful load" in {
     val loads = new AtomicInteger()
     val cache = new RetryingFutureCache(() => Future.successful(loads.incrementAndGet()))
+    loads.get() shouldBe 1
 
     cache.get().futureValue shouldBe 1
     cache.get().futureValue shouldBe 1
@@ -24,9 +28,25 @@ class RetryingFutureCacheTest extends AnyFlatSpec with Matchers with ScalaFuture
     val cache = new RetryingFutureCache(() =>
       if (loads.incrementAndGet() == 1) Future.failed(new RuntimeException("boom")) else Future.successful("loaded")
     )
+    loads.get() shouldBe 1
 
-    cache.get().failed.futureValue.getMessage shouldBe "boom"
     cache.get().futureValue shouldBe "loaded"
+    cache.get().futureValue shouldBe "loaded"
+    loads.get() shouldBe 2
+  }
+
+  it should "expose the failure to callers who got the load while it was in flight, then retry on the next get()" in {
+    val loads = new AtomicInteger()
+    val firstResult = Promise[String]()
+    val cache = new RetryingFutureCache(() =>
+      if (loads.incrementAndGet() == 1) firstResult.future else Future.successful("loaded")
+    )
+
+    val inFlight = cache.get()
+    firstResult.failure(new RuntimeException("boom"))
+
+    inFlight.failed.futureValue.getMessage shouldBe "boom"
+    loads.get() shouldBe 1
     cache.get().futureValue shouldBe "loaded"
     loads.get() shouldBe 2
   }
@@ -37,7 +57,6 @@ class RetryingFutureCacheTest extends AnyFlatSpec with Matchers with ScalaFuture
     val cache = new RetryingFutureCache(() =>
       if (loads.incrementAndGet() == 1) Future.failed(new RuntimeException("boom")) else retryResult.future
     )
-    cache.get().failed.futureValue
 
     val concurrentGets = (1 to 10).map(_ => cache.get())
     retryResult.success("loaded")
@@ -52,8 +71,27 @@ class RetryingFutureCacheTest extends AnyFlatSpec with Matchers with ScalaFuture
       if (loads.incrementAndGet() == 1) throw new RuntimeException("sync boom") else Future.successful("loaded")
     )
 
-    cache.get().failed.futureValue.getMessage shouldBe "sync boom"
     cache.get().futureValue shouldBe "loaded"
+    loads.get() shouldBe 2
+  }
+
+  it should "capture a synchronously-thrown exception as the failure of the load" in {
+    val loads = new AtomicInteger()
+    val cache = new RetryingFutureCache[String](() => throw new RuntimeException(s"sync boom ${loads.incrementAndGet()}"))
+
+    cache.get().failed.futureValue.getMessage shouldBe "sync boom 2"
+  }
+
+  it should "expose a failed load to callers of get() until the retry completes" in {
+    val retryResult = Promise[String]()
+    val loads = new AtomicInteger()
+    val cache = new RetryingFutureCache(() =>
+      if (loads.incrementAndGet() == 1) Future.failed(new RuntimeException("boom")) else retryResult.future
+    )
+
+    val retry = cache.get()
+    retryResult.failure(new RuntimeException("boom again"))
+    retry.failed.futureValue.getMessage shouldBe "boom again"
   }
 
   "latestSuccess" should "return None while loading, without blocking, and the value once loaded" in {
@@ -62,7 +100,6 @@ class RetryingFutureCacheTest extends AnyFlatSpec with Matchers with ScalaFuture
 
     cache.latestSuccess() shouldBe None
     result.success("loaded")
-    cache.get().futureValue
     cache.latestSuccess() shouldBe Some("loaded")
   }
 
@@ -72,11 +109,11 @@ class RetryingFutureCacheTest extends AnyFlatSpec with Matchers with ScalaFuture
     val cache = new RetryingFutureCache(() =>
       if (loads.incrementAndGet() == 1) Future.failed(new RuntimeException("boom")) else retryResult.future
     )
-    cache.get().failed.futureValue
 
     cache.latestSuccess() shouldBe None
+    loads.get() shouldBe 2
+
     retryResult.success("loaded")
-    cache.get().futureValue shouldBe "loaded"
     cache.latestSuccess() shouldBe Some("loaded")
     loads.get() shouldBe 2
   }
