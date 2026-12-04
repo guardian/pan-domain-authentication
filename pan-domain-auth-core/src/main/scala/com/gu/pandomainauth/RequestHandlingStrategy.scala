@@ -2,7 +2,7 @@ package com.gu.pandomainauth
 
 import com.gu.pandomainauth.ResponseModification.CookieChanges
 import com.gu.pandomainauth.internal.planning.*
-import com.gu.pandomainauth.internal.planning.ApiEndpoint.{CredentialRefreshing, NoAuthentication}
+import com.gu.pandomainauth.internal.planning.ApiEndpoint.{AuthExpired, CredentialRefreshing, NoAuthentication}
 import com.gu.pandomainauth.model.*
 import com.gu.pandomainauth.oauth.OAuthUrl
 
@@ -58,7 +58,8 @@ class PageEndpointAuthStatusHandler(oAuthUrl: OAuthUrl)
 object ApiEndpointAuthStatusHandler extends AuthStatusHandler[ApiEndpoint.RespType, ApiEndpoint.RespMod] {
   
   def planForAuthStatus(requestUrl: URI, authPersistenceStatus: AuthPersistenceStatus): Plan[ApiEndpoint.RespType, ApiEndpoint.RespMod] = authPersistenceStatus.effectiveAuthStatus match {
-    case NotAuthenticated | InvalidCookie(_) | Expired(_) => Plan(NoAuthentication)
+    case Expired(_) => Plan(AuthExpired)
+    case NotAuthenticated | InvalidCookie(_) => Plan(NoAuthentication)
     case com.gu.pandomainauth.model.NotAuthorized(_) => Plan(ApiEndpoint.NotAuthorized)
     case acceptable: AcceptableAuthForApiRequests =>
       Plan(AllowAccess(acceptable.authedUser.user), Some(CredentialRefreshing(suggest = acceptable.shouldBeRefreshed)))

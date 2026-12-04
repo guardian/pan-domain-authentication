@@ -61,7 +61,12 @@ object ApiEndpoint extends EndpointType {
   }
   case object NoAuthentication extends DisallowApiAccess {
     val statusCode: HttpStatusCode = 
-      HttpStatusCode(401, "Missing or expired auth cookie, or cookie with an integrity failure") // or 419, if they are expired & not acceptable?
+      HttpStatusCode(401, "Missing auth cookie, or cookie with an integrity failure") // or 419, if they are expired & not acceptable?
+  }
+  
+  case object AuthExpired extends DisallowApiAccess {
+    val statusCode: HttpStatusCode = 
+      HttpStatusCode(419, "Auth cookie is expired")
   }
 
   case class CredentialRefreshing(suggest: Boolean) extends RespMod
