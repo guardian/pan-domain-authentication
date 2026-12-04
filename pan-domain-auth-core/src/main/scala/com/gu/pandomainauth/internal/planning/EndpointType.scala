@@ -29,7 +29,7 @@ object PageEndpoint extends EndpointType {
   ) extends RespMod
 }
 
-trait PageOrOAuthCallbackWithholdAccess extends PageEndpoint.RespType with OAuthCallbackEndpoint.RespType with WithholdAccess
+sealed trait PageOrOAuthCallbackWithholdAccess extends PageEndpoint.RespType with OAuthCallbackEndpoint.RespType with WithholdAccess
 
 case class NotAuthorized(user: AuthenticatedUser) extends PageOrOAuthCallbackWithholdAccess
 case class Redirect(uri: URI) extends PageOrOAuthCallbackWithholdAccess
@@ -63,9 +63,9 @@ object ApiEndpoint extends EndpointType {
     val statusCode: HttpStatusCode = 
       HttpStatusCode(401, "Missing auth cookie, or cookie with an integrity failure") // or 419, if they are expired & not acceptable?
   }
-  
+
   case object AuthExpired extends DisallowApiAccess {
-    val statusCode: HttpStatusCode = 
+    val statusCode: HttpStatusCode =
       HttpStatusCode(419, "Auth cookie is expired")
   }
 

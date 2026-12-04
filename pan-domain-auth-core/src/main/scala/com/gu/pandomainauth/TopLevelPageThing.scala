@@ -3,7 +3,7 @@ package com.gu.pandomainauth
 import cats.*
 import cats.syntax.all.*
 import com.gu.pandomainauth.internal.planning.OAuthCallbackEndpoint.BadOAuthCallback
-import com.gu.pandomainauth.internal.planning.{AuthPlanner, AuthStatusFromRequest, OAuthCallbackEndpoint, PageEndpoint, PageResponse, Redirect, WithholdAccess}
+import com.gu.pandomainauth.internal.planning.{AuthPlanner, AuthStatusFromRequest, NotAuthorized, PageEndpoint, Redirect, WithholdAccess}
 import com.gu.pandomainauth.oauth.*
 import com.gu.pandomainauth.service.TwoFactorAuthChecker
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter
@@ -45,7 +45,7 @@ class TopLevelPageThing[Req: RequestAdapter, Resp, F[_] : Monad](
   with EndpointAuth.Page[Req, Resp, F] {
 
   override def handleWithholdAccess(pandaResp: PageEndpoint.RespType with WithholdAccess): Resp = pandaResp match {
-    case com.gu.pandomainauth.internal.planning.NotAuthorized(user) => responseAdapter.handleNotAuthorised(user.user)
+    case NotAuthorized(user) => responseAdapter.handleNotAuthorised(user.user)
     case Redirect(uri) => responseAdapter.handleRedirect(uri)
   }
 
@@ -53,7 +53,7 @@ class TopLevelPageThing[Req: RequestAdapter, Resp, F[_] : Monad](
     plan <- pagePlanners.oAuthCallback.planFor(request.asPandaRequest)
   } yield {
     val resp = plan.respType match {
-      case com.gu.pandomainauth.internal.planning.NotAuthorized(authenticatedUser) => responseAdapter.handleNotAuthorised(authenticatedUser.user)
+      case NotAuthorized(authenticatedUser) => responseAdapter.handleNotAuthorised(authenticatedUser.user)
       case Redirect(uri) => responseAdapter.handleRedirect(uri)
       case BadOAuthCallback(payloadFailure) => responseAdapter.handleBadOAuthCallback(payloadFailure)
     }
