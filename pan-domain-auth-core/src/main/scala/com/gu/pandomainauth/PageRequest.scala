@@ -12,9 +12,8 @@ import scala.jdk.CollectionConverters.*
  * The literal values of an HTTP request that are relevant to Panda's processing of the request.
  */
 case class PageRequest(requestUrl: URI, cookies: Map[String, String]) {
-  val queryParams: Map[String, String] = {
-    URLEncodedUtils.parse(requestUrl.getQuery, UTF_8).asScala.map(nvp => nvp.getName -> nvp.getValue).toMap
-  }
+  val queryParams: Map[String, String] =
+    URLEncodedUtils.parse(requestUrl, UTF_8).asScala.map(nvp => nvp.getName -> nvp.getValue).toMap
   
   def getUrlDecodedCookie(cookieName: String): Option[String] =
     cookies.get(cookieName).map(value => URLDecoder.decode(value, UTF_8))
