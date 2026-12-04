@@ -8,6 +8,10 @@ import com.gu.pandomainauth.model.CookieSettings
 import com.gu.pandomainauth.service.CookieUtils.generateCookieData
 import com.gu.pandomainauth.service.CryptoConf.Signing
 
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.nio.charset.StandardCharsets.UTF_8
+
 class CookieResponses(
   val cookieSettings: CookieSettings,
   signing: () => Signing,
@@ -18,10 +22,10 @@ class CookieResponses(
   private val authCookie = CookieChanges.NameAndDomain(cookieSettings.cookieName, Some(domain))
   
   def pageEndpoint(respMod: PageEndpoint.RespMod): ResponseModification = ResponseModification(respMod match {
-    case prepareForOAuth: PrepareForOAuth => CookieChanges( // TODO this needs to handle LOGIN_ORIGIN_KEY as well.
+    case prepareForOAuth: PrepareForOAuth => CookieChanges(
       setSessionCookies = Map(
-        ANTI_FORGERY_KEY -> prepareForOAuth.antiForgeryToken,
-        LOGIN_ORIGIN_KEY -> prepareForOAuth.returnUrl.toString
+        ANTI_FORGERY_KEY -> URLEncoder.encode(prepareForOAuth.antiForgeryToken, UTF_8),
+        LOGIN_ORIGIN_KEY -> URLEncoder.encode(prepareForOAuth.returnUrl.toString, UTF_8)
       ),
       wipeCookies = if (prepareForOAuth.wipeAuthCookie) Set(authCookie) else Set.empty
     )
