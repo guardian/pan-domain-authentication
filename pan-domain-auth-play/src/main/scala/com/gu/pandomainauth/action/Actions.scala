@@ -50,10 +50,12 @@ trait AuthActions {
 
   private def settings: PanDomainAuthSettings = panDomainSettings.settings
 
-  implicit val authStatusFromRequest: AuthStatusFromRequest =
+  // Vals that read members provided by the implementing class must be lazy, as the trait body is
+  // initialised before the implementing class's body has run.
+  implicit lazy val authStatusFromRequest: AuthStatusFromRequest =
     AuthStatusFromRequest(panDomainSettings, SystemAuthorisation(system, validateUser, cacheValidation))
   
-  private implicit val ec: ExecutionContext = controllerComponents.executionContext
+  private implicit lazy val ec: ExecutionContext = controllerComponents.executionContext
 
   /**
     * Returns true if the authed user is valid in the implementing system (meets your multifactor requirements, you recognise the email etc.).
@@ -89,20 +91,20 @@ trait AuthActions {
     */
   lazy val applicationName: String = s"pan-domain-authentication-$system"
 
-  private val oAuthHttpClient = new PlayImplOfOAuthHttpClient(wsClient)
+  private lazy val oAuthHttpClient = new PlayImplOfOAuthHttpClient(wsClient)
 
   /**
-   * The Discovery Document is fetched in the background when the app starts. Until a fetch succeeds,
+   * The Discovery Document is fetched in the background when first needed. Until a fetch succeeds,
    * Google's well-known endpoints are used instead, so users can still log in. A failed fetch is retried
    * the next time the Discovery Document is needed (ie on the next login).
    */
-  private val fetchedDiscoveryDocument: RetryingFutureCache[DiscoveryDocument] = new RetryingFutureCache(() =>
+  private lazy val fetchedDiscoveryDocument: RetryingFutureCache[DiscoveryDocument] = new RetryingFutureCache(() =>
     DiscoveryDocument.fetch(oAuthHttpClient, URI.create(settings.oAuthSettings.discoveryDocumentUrl)).andThen {
       case Failure(e) => logger.warn("Failed to fetch OAuth Discovery Document, using Google defaults until a retry succeeds", e)
     }
   )
 
-  val pageEndpointAuth: EndpointAuth.Page[RequestHeader, Result, Future] = new TopLevelPageThing(
+  lazy val pageEndpointAuth: EndpointAuth.Page[RequestHeader, Result, Future] = new TopLevelPageThing(
     PagePlanners(
       panDomainSettings,
       OAuthInteractions.AppSpecifics(oAuthHttpClient, URI.create(authCallbackUrl)),
