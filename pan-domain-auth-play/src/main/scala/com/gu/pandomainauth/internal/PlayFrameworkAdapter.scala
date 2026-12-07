@@ -14,17 +14,18 @@ object PlayFrameworkAdapter {
     val modifiers = Seq[Endo[Result]](
       _.withHeaders(mods.responseHeaders.toSeq: _*)
     ) ++ mods.cookies.map[Endo[Result]] { cookieChanges =>
-      _.withCookies(cookieChanges.setSessionCookies.toSeq.map {
-          case (cookieNameAndDomain, value) => Cookie(
+      _.withCookies(cookieChanges.setCookies.toSeq.map {
+          case (cookieNameAndDomain, cookieValue) => Cookie(
             cookieNameAndDomain.name,
-            value = value,
+            value = cookieValue.value,
+            maxAge = cookieValue.maxAge.map(_.toSeconds.toInt),
             domain = cookieNameAndDomain.domain,
             secure = true,
             httpOnly = true,
             // Chrome will pass back SameSite=Lax cookies, but Firefox requires
             // SameSite=None, since the cookies are to be returned on a redirect
             // from a 3rd party
-            sameSite = Some(Cookie.SameSite.None)
+            sameSite = Option.when(cookieValue.crossSite)(Cookie.SameSite.None)
           )
         }: _*)
         .discardingCookies(cookieChanges.wipeCookies.toSeq.map(cookieNameAndDomain => DiscardingCookie(

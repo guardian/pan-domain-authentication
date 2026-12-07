@@ -9,8 +9,9 @@ class ApiEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
   authPlanner: AuthPlanner[ApiEndpoint.RespType, ApiEndpoint.RespMod],
   responseModifier: WebFrameworkAdapter.ResponseModifier[Resp],
   responseAdapter: WebFrameworkAdapter.ApiResponseAdapter[Resp],
+  cookieResponses: CookieResponses
 ) extends AbstractEndpointAuth[Req, ApiEndpoint.RespType, ApiEndpoint.RespMod, Resp, F](
-  ApiEndpoint.respModReifier,
+  cookieResponses.apiEndpoint,
   responseModifier,
   authPlanner
 ) with EndpointAuth[Req, Resp, F] {
@@ -23,8 +24,9 @@ class ApiEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
 object ApiEndpointAuth {
   def apply[Req: RequestAdapter, Resp, F[_] : Monad](
     responseModifier: WebFrameworkAdapter.ResponseModifier[Resp],
-    responseAdapter: WebFrameworkAdapter.ApiResponseAdapter[Resp]
+    responseAdapter: WebFrameworkAdapter.ApiResponseAdapter[Resp],
+    cookieResponses: CookieResponses
   )(
     implicit authStatusFromRequest: AuthStatusFromRequest
-  ) = new ApiEndpointAuth[Req, Resp, F](new AuthPlanner[ApiEndpoint.RespType, ApiEndpoint.RespMod](ApiEndpointAuthStatusHandler), responseModifier, responseAdapter)
+  ) = new ApiEndpointAuth[Req, Resp, F](new AuthPlanner[ApiEndpoint.RespType, ApiEndpoint.RespMod](ApiEndpointAuthStatusHandler), responseModifier, responseAdapter, cookieResponses)
 }

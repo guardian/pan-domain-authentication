@@ -28,10 +28,12 @@ class NewlyOAuthedUserHandlerTest extends AnyFreeSpec with Matchers with OptionV
       initialAuthedUserWithoutMultifactorStatus.authenticatedIn shouldBe empty // authorisation has not happened yet
 
       val plan =
-        handler.planFor(initialAuthedUserWithoutMultifactorStatus, priorAuth = AuthPersistenceStatus(NotAuthenticated, Set.empty), returnUrl = examplePageRequestUrl)
+        handler.planFor(initialAuthedUserWithoutMultifactorStatus, priorAuth = AuthPersistenceStatus(NotAuthenticated, Set.empty), returnUrl = examplePageRequestUrl, oAuthSessionId = "session1")
 
       inside (plan.respMod.value) {
-        case planning.PersistAuth(persistedUser, _) => persistedUser.authenticatedIn shouldBe Set("composer")
+        case planning.PersistAuth(persistedUser, wipeTemporaryCookiesForOAuthSession) =>
+          persistedUser.authenticatedIn shouldBe Set("composer")
+          wipeTemporaryCookiesForOAuthSession shouldBe Some("session1")
       }
     }
 
@@ -42,7 +44,8 @@ class NewlyOAuthedUserHandlerTest extends AnyFreeSpec with Matchers with OptionV
         ).planFor(
           initialAuthedUserWithoutMultifactorStatus,
           priorAuth = AuthPersistenceStatus(NotAuthenticated, Set.empty),
-          returnUrl = examplePageRequestUrl
+          returnUrl = examplePageRequestUrl,
+          oAuthSessionId = "session1"
         ).respType
 
       responseWhen2FACheckReturns(true) shouldBe Redirect(examplePageRequestUrl)

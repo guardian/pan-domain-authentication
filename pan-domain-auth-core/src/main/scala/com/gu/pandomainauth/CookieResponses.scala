@@ -1,16 +1,18 @@
 package com.gu.pandomainauth
 
 import com.gu.pandomainauth.internal.planning.PageEndpoint.*
-import com.gu.pandomainauth.PageEndpointAuthStatusHandler.{ANTI_FORGERY_KEY, LOGIN_ORIGIN_KEY, TemporaryCookiesUsedForOAuth}
+import com.gu.pandomainauth.PageEndpointAuthStatusHandler.{antiForgeryKey, loginOriginKey, temporaryCookiesUsedForOAuth}
+import com.gu.pandomainauth.CookieResponses.temporaryCookieUsedForOAuth
 import com.gu.pandomainauth.ResponseModification.CookieChanges
-import com.gu.pandomainauth.internal.planning.{OAuthCallbackEndpoint, PageEndpoint, PersistAuth}
+import com.gu.pandomainauth.ResponseModification.CookieChanges.CookieValue
+import com.gu.pandomainauth.internal.planning.{ApiEndpoint, OAuthCallbackEndpoint, PageEndpoint, PersistAuth}
 import com.gu.pandomainauth.model.CookieSettings
 import com.gu.pandomainauth.service.CookieUtils.generateCookieData
 import com.gu.pandomainauth.service.CryptoConf.Signing
 
 import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import java.nio.charset.StandardCharsets.UTF_8
+import scala.concurrent.duration.*
 
 class CookieResponses(
   val cookieSettings: CookieSettings,
@@ -23,9 +25,9 @@ class CookieResponses(
   
   def pageEndpoint(respMod: PageEndpoint.RespMod): ResponseModification = ResponseModification(respMod match {
     case prepareForOAuth: PrepareForOAuth => CookieChanges(
-      setSessionCookies = Map(
-        ANTI_FORGERY_KEY -> URLEncoder.encode(prepareForOAuth.antiForgeryToken, UTF_8),
-        LOGIN_ORIGIN_KEY -> URLEncoder.encode(prepareForOAuth.returnUrl.toString, UTF_8)
+      setCookies = Map(
+        antiForgeryKey(prepareForOAuth.oAuthState.sessionId) -> temporaryCookieUsedForOAuth(prepareForOAuth.oAuthState.antiForgeryToken),
+        loginOriginKey(prepareForOAuth.oAuthState.sessionId) -> temporaryCookieUsedForOAuth(prepareForOAuth.returnUrl.toString)
       ),
       wipeCookies = if (prepareForOAuth.wipeAuthCookie) Set(authCookie) else Set.empty
     )
@@ -36,14 +38,29 @@ class CookieResponses(
   def oAuthCallbackEndpoint(respMod: OAuthCallbackEndpoint.RespMod): ResponseModification = ResponseModification(respMod match {
     case persistAuth: PersistAuth => responseModificationFor(persistAuth)
   })
+
+  def apiEndpoint(respMod: ApiEndpoint.RespMod): ResponseModification = respMod match {
+    case credentialRefreshing: ApiEndpoint.CredentialRefreshing =>
+      ResponseModification(responseHeaders = ApiEndpoint.responseHeadersFor(credentialRefreshing))
+    case ApiEndpoint.WipeAuthCookie => ResponseModification(CookieChanges(wipeCookies = Set(authCookie)))
+  }
   
   private def responseModificationFor(persistAuth: PersistAuth) = CookieChanges(
-    setSessionCookies = Map(authCookie -> generateCookieData(persistAuth.authenticatedUser, signing())),
-    wipeCookies = if (persistAuth.wipeTemporaryCookiesUsedForOAuth) TemporaryCookiesUsedForOAuth else Set.empty
+    setCookies = Map(authCookie -> CookieValue(generateCookieData(persistAuth.authenticatedUser, signing()))),
+    wipeCookies = persistAuth.wipeTemporaryCookiesForOAuthSession.fold(Set.empty[CookieChanges.NameAndDomain])(temporaryCookiesUsedForOAuth)
   )
 }
 
 object CookieResponses {
+  val TemporaryCookieMaxAge: FiniteDuration = 5.minutes // plenty of time for auth to complete
+
+  /**
+   * Temporary cookies are returned on the redirect back from the OAuth provider, so must be sent cross-site.
+   * Their values are URL-encoded, as they're URL-decoded when read.
+   */
+  private def temporaryCookieUsedForOAuth(value: String): CookieValue =
+    CookieValue(URLEncoder.encode(value, UTF_8), maxAge = Some(TemporaryCookieMaxAge), crossSite = true)
+
   def apply(settingsRefresher: PanDomainAuthSettingsRefresher): CookieResponses = new CookieResponses(
     settingsRefresher.settings.cookieSettings,
     () => settingsRefresher.settings.signingAndVerification,

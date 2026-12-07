@@ -1,7 +1,10 @@
 package com.gu.pandomainauth
 
-import com.gu.pandomainauth.PageEndpointAuthStatusHandler.LOGIN_ORIGIN_KEY
+import com.gu.pandomainauth.PageEndpointAuthStatusHandler.loginOriginKey
 import com.gu.pandomainauth.ResponseModification.CookieChanges
+import com.gu.pandomainauth.ResponseModification.CookieChanges.CookieValue
+
+import scala.concurrent.duration.*
 
 object SampleCookieChanges {
 
@@ -21,7 +24,7 @@ object SampleCookieChanges {
    * panda-loginOriginUrl-9dj0rf=%2Fcontent%2F6ae326bb8f08faa78d794e9a%2Fversions; Max-Age=300; Expires=Thu, 29 Oct 2026 11:20:23 GMT; SameSite=None; Path=/; Secure; HTTPOnly
    * ```
    */
-  val sampleLoginOrigin = CookieChanges(setSessionCookies = Map(
-    LOGIN_ORIGIN_KEY -> "%2Fcontent%2F69c467708f0861c75ee0b1ff%2Fversions"
+  val sampleLoginOrigin = CookieChanges(setCookies = Map(
+    loginOriginKey("9dj0rf") -> CookieValue("%2Fcontent%2F69c467708f0861c75ee0b1ff%2Fversions", maxAge = Some(5.minutes), crossSite = true)
   ))
 }

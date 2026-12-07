@@ -104,6 +104,8 @@ trait AuthActions {
     }
   )
 
+  private lazy val cookieResponses: CookieResponses = CookieResponses(panDomainSettings)
+
   lazy val pageEndpointAuth: EndpointAuth.Page[RequestHeader, Result, Future] = new PageEndpointAuth(
     PagePlanners(
       panDomainSettings,
@@ -120,7 +122,7 @@ trait AuthActions {
       override def handleBadOAuthCallback(payloadFailure: OAuthCallbackPlanner.PayloadFailure): Result = 
         BadRequest(s"Bad OAuth callback: $payloadFailure")
     },
-    CookieResponses(panDomainSettings),
+    cookieResponses,
     showUnauthedMessage("logged out")
   )
   
@@ -194,7 +196,7 @@ trait AuthActions {
     override protected def executionContext: ExecutionContext = AuthActions.this.controllerComponents.executionContext
 
     val apiEndpointAuth: EndpointAuth[RequestHeader, Result, Future] = 
-      ApiEndpointAuth(PlayFrameworkAdapter.responseModifier, PlayFrameworkAdapter.ApiResponses)
+      ApiEndpointAuth(PlayFrameworkAdapter.responseModifier, PlayFrameworkAdapter.ApiResponses, cookieResponses)
 
     def authenticateRequest(request: RequestHeader)(produceResultGivenAuthedUser: User => Future[Result]): Future[Result] =
       apiEndpointAuth.authenticateRequest(request)(produceResultGivenAuthedUser)

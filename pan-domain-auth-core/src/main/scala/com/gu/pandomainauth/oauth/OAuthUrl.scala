@@ -11,7 +11,7 @@ import scala.jdk.CollectionConverters.*
  * https://developers.google.com/identity/openid-connect/openid-connect#sendauthrequest
  */
 trait OAuthUrl {
-  def uriOfOAuthProvider(antiForgeryToken: String, loginHintEmail: Option[String] = None): URI
+  def uriOfOAuthProvider(state: OAuthState, loginHintEmail: Option[String] = None): URI
 }
 
 object OAuthUrl {
@@ -21,13 +21,13 @@ object OAuthUrl {
     organizationDomain: Option[String], // eg guardian.co.uk
     authorizationEndpoint: () => URI // this can be caching endpoint that reads from the discovery document
   ): OAuthUrl = new OAuthUrl {
-    override def uriOfOAuthProvider(antiForgeryToken: String, loginHintEmail: Option[String] = None): URI = {
+    override def uriOfOAuthProvider(state: OAuthState, loginHintEmail: Option[String] = None): URI = {
       val queryString: Map[String, String] = Map(
         "client_id" -> clientId,
         "response_type" -> "code",
         "scope" -> "openid email profile",
         "redirect_uri" -> oAuthCallbackUrl.toString, // TODO
-        "state" -> antiForgeryToken
+        "state" -> state.value
       ) ++ loginHintEmail.map("login_hint" -> _) ++ organizationDomain.map("hd" -> _)
 
       new URIBuilder(authorizationEndpoint()).addParameters(queryString.map {

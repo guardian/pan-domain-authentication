@@ -1,7 +1,9 @@
 package com.gu.pandomainauth
 
 import com.gu.pandomainauth.ResponseModification.CookieChanges
-import com.gu.pandomainauth.ResponseModification.CookieChanges.NameAndDomain
+import com.gu.pandomainauth.ResponseModification.CookieChanges.{CookieValue, NameAndDomain}
+
+import scala.concurrent.duration.FiniteDuration
 
 
 /**
@@ -25,12 +27,21 @@ object ResponseModification {
    * The literal cookie-values Panda needs set & wiped.
    */
   case class CookieChanges(
-    setSessionCookies: Map[NameAndDomain, String] = Map.empty,
+    setCookies: Map[NameAndDomain, CookieValue] = Map.empty,
     wipeCookies: Set[NameAndDomain] = Set.empty
   )
 
   object CookieChanges {
     val NoChanges = CookieChanges()
+
+    /**
+     * @param maxAge    if populated, how long the browser should keep the cookie. If empty, the cookie is a session
+     *                  cookie, kept until the browser is closed.
+     * @param crossSite if true, the cookie should be sent on cross-site requests (ie `SameSite=None`), which is needed
+     *                  for cookies that must be returned on the redirect back from the OAuth provider. If false,
+     *                  leave `SameSite` unspecified.
+     */
+    case class CookieValue(value: String, maxAge: Option[FiniteDuration] = None, crossSite: Boolean = false)
 
     /**
      * @param domain if populated, the domain the cookie should be dropped on (eg gutools.co.uk). If empty, leave the

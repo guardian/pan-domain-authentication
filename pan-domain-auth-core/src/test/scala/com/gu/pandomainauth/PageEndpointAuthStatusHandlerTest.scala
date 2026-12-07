@@ -19,8 +19,8 @@ class PageEndpointAuthStatusHandlerTest extends AnyFreeSpec with Matchers with O
 
   val examplePageRequestUrl: URI = URI.create("https://example.tool.co.uk/admin")
 
-  val authStatusHandler = new PageEndpointAuthStatusHandler((antiForgeryToken, _) =>
-    URI.create(s"example.com/?aft=$antiForgeryToken"))
+  val authStatusHandler = new PageEndpointAuthStatusHandler((state, _) =>
+    URI.create(s"example.com/?state=${state.value}"))
 
   "authorisation" - {
     "persist new auth cookie containing additional authorised system if it's not in the cookie already" in {
@@ -40,7 +40,7 @@ class PageEndpointAuthStatusHandlerTest extends AnyFreeSpec with Matchers with O
       inside(plan) {
         case Plan(planning.Redirect(redirectUri), Some(prepareForOAuth: PrepareForOAuth)) =>
           prepareForOAuth.returnUrl shouldBe examplePageRequestUrl
-          redirectUri.getQuery should include (prepareForOAuth.antiForgeryToken)
+          redirectUri.getQuery should include (prepareForOAuth.oAuthState.value)
       }
     }
   }

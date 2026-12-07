@@ -16,14 +16,17 @@ class NewlyOAuthedUserHandler[F[_] : Monad](systemAuthorisation: SystemAuthorisa
       newlyClaimedAuth.copy(multiFactor = multiFactorOpt.getOrElse(false))
     }
 
-  def planFor(newlyClaimedAuth: AuthenticatedUser, priorAuth: AuthPersistenceStatus, returnUrl: URI): F[Plan[OAuthCallbackEndpoint.RespType, OAuthCallbackEndpoint.RespMod]] = for {
+  /**
+   * @param oAuthSessionId the session ID of the completed login attempt, whose temporary OAuth cookies can now be wiped
+   */
+  def planFor(newlyClaimedAuth: AuthenticatedUser, priorAuth: AuthPersistenceStatus, returnUrl: URI, oAuthSessionId: String): F[Plan[OAuthCallbackEndpoint.RespType, OAuthCallbackEndpoint.RespMod]] = for {
     userWithMultifactorStatus <- augmentWithMultiFactor(newlyClaimedAuth)
-  } yield planForUserWithMultifactorStatus(userWithMultifactorStatus, priorAuth, returnUrl)
+  } yield planForUserWithMultifactorStatus(userWithMultifactorStatus, priorAuth, returnUrl, oAuthSessionId)
 
-  private def planForUserWithMultifactorStatus(user: AuthenticatedUser, priorAuth: AuthPersistenceStatus, returnUrl: URI) =
+  private def planForUserWithMultifactorStatus(user: AuthenticatedUser, priorAuth: AuthPersistenceStatus, returnUrl: URI, oAuthSessionId: String) =
     if (systemAuthorisation.isAuthorised(user, disableCache = true)) Plan(
       Redirect(returnUrl),
       Some(PersistAuth(user.withAuthorisationIn(systemAuthorisation.system).augmentWith(priorAuth.effectiveAuthStatus),
-      wipeTemporaryCookiesUsedForOAuth = true))
+      wipeTemporaryCookiesForOAuthSession = Some(oAuthSessionId)))
     ) else Plan(NotAuthorized(user))
 }

@@ -4,6 +4,7 @@ import com.gu.pandomainauth.*
 import com.gu.pandomainauth.internal.*
 import com.gu.pandomainauth.model.{AuthenticatedUser, User}
 import com.gu.pandomainauth.oauth.OAuthCallbackPlanner.PayloadFailure
+import com.gu.pandomainauth.oauth.OAuthState
 
 import java.net.URI
 
@@ -24,7 +25,7 @@ object PageEndpoint extends EndpointType {
   case object Logout extends RespMod
   case class PrepareForOAuth(
     returnUrl: URI,
-    antiForgeryToken: String, 
+    oAuthState: OAuthState,
     wipeAuthCookie: Boolean = false
   ) extends RespMod
 }
@@ -34,7 +35,11 @@ sealed trait PageOrOAuthCallbackWithholdAccess extends PageEndpoint.RespType wit
 case class NotAuthorized(user: AuthenticatedUser) extends PageOrOAuthCallbackWithholdAccess
 case class Redirect(uri: URI) extends PageOrOAuthCallbackWithholdAccess
 
-case class PersistAuth(authenticatedUser: AuthenticatedUser, wipeTemporaryCookiesUsedForOAuth: Boolean = false) 
+/**
+ * @param wipeTemporaryCookiesForOAuthSession if populated, the session ID of the completed login attempt, whose
+ *                                            temporary OAuth cookies should be wiped
+ */
+case class PersistAuth(authenticatedUser: AuthenticatedUser, wipeTemporaryCookiesForOAuthSession: Option[String] = None) 
   extends PageEndpoint.RespMod with OAuthCallbackEndpoint.RespMod
 
 object OAuthCallbackEndpoint extends EndpointType {
@@ -70,9 +75,12 @@ object ApiEndpoint extends EndpointType {
   }
 
   case class CredentialRefreshing(suggest: Boolean) extends RespMod
-  
-  val respModReifier: RespMod => ResponseModification = {
-    case CredentialRefreshing(suggest) =>
-      ResponseModification(responseHeaders = Map("X-Panda-Should-Refresh-Credentials" -> suggest.toString))
-  }
+
+  /**
+   * Remove an auth cookie that's unusable, eg because it failed an integrity check
+   */
+  case object WipeAuthCookie extends RespMod
+
+  def responseHeadersFor(credentialRefreshing: CredentialRefreshing): Map[String, String] =
+    Map("X-Panda-Should-Refresh-Credentials" -> credentialRefreshing.suggest.toString)
 }

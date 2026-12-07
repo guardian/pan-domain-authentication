@@ -1,6 +1,6 @@
 package com.gu.pandomainauth
 
-import com.gu.pandomainauth.internal.planning.ApiEndpoint.{AuthExpired, CredentialRefreshing, NoAuthentication}
+import com.gu.pandomainauth.internal.planning.ApiEndpoint.{AuthExpired, CredentialRefreshing, NoAuthentication, WipeAuthCookie}
 import com.gu.pandomainauth.internal.planning.{AllowAccess, ApiEndpoint, AuthPersistenceStatus, Plan}
 import com.gu.pandomainauth.model.*
 import com.gu.pandomainauth.service.CookieUtils.CookieIntegrityFailure.SignatureNotValid
@@ -25,8 +25,8 @@ class ApiEndpointAuthStatusHandlerTest extends AnyFreeSpec with Matchers {
       NoAuthentication.statusCode.code shouldBe 401
     }
 
-    "respond 401 if the auth cookie is invalid" in {
-      planFor(InvalidCookie(SignatureNotValid)) shouldBe Plan(NoAuthentication)
+    "respond 401, and wipe the auth cookie, if the auth cookie is invalid" in {
+      planFor(InvalidCookie(SignatureNotValid)) shouldBe Plan(NoAuthentication, Some(WipeAuthCookie))
     }
 
     "respond 419 if the auth cookie has expired" in {
