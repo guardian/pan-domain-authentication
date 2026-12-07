@@ -40,8 +40,10 @@ class CookieResponses(
   })
 
   def apiEndpoint(respMod: ApiEndpoint.RespMod): ResponseModification = respMod match {
-    case credentialRefreshing: ApiEndpoint.CredentialRefreshing =>
-      ResponseModification(responseHeaders = ApiEndpoint.responseHeadersFor(credentialRefreshing))
+    case authAccepted: ApiEndpoint.AuthAccepted => ResponseModification(
+      cookies = authAccepted.persistAuth.map(responseModificationFor),
+      responseHeaders = ApiEndpoint.responseHeadersFor(authAccepted.credentialRefreshing)
+    )
     case ApiEndpoint.WipeAuthCookie => ResponseModification(CookieChanges(wipeCookies = Set(authCookie)))
   }
   

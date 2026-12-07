@@ -12,7 +12,7 @@ import scala.concurrent.duration.FiniteDuration
  * them into its own response type.
  *
  * Contrast with the RespMod of the [[Plan]] class - where RespMod embodies higher-level concepts 
- * (like [[PageEndpoint.Logout]], or [[ApiEndpoint.CredentialRefreshing]]) that are easier
+ * (like [[PageEndpoint.Logout]], or [[ApiEndpoint.AuthAccepted]]) that are easier
  * to write tests around.
  */
 case class ResponseModification(

@@ -74,7 +74,15 @@ object ApiEndpoint extends EndpointType {
       HttpStatusCode(419, "Auth cookie is expired")
   }
 
-  case class CredentialRefreshing(suggest: Boolean) extends RespMod
+  case class CredentialRefreshing(suggest: Boolean)
+
+  /**
+   * Modifications for a response to an API request that has been allowed access.
+   *
+   * @param persistAuth if populated, the auth cookie should be re-issued - eg to record that the user is now
+   *                    authorised in this system
+   */
+  case class AuthAccepted(credentialRefreshing: CredentialRefreshing, persistAuth: Option[PersistAuth] = None) extends RespMod
 
   /**
    * Remove an auth cookie that's unusable, eg because it failed an integrity check

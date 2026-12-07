@@ -1,7 +1,7 @@
 package com.gu.pandomainauth
 
-import com.gu.pandomainauth.internal.planning.ApiEndpoint.{AuthExpired, CredentialRefreshing, NoAuthentication, WipeAuthCookie}
-import com.gu.pandomainauth.internal.planning.{AllowAccess, ApiEndpoint, AuthPersistenceStatus, Plan}
+import com.gu.pandomainauth.internal.planning.ApiEndpoint.{AuthAccepted, AuthExpired, CredentialRefreshing, NoAuthentication, WipeAuthCookie}
+import com.gu.pandomainauth.internal.planning.{AllowAccess, ApiEndpoint, AuthPersistenceStatus, PersistAuth, Plan}
 import com.gu.pandomainauth.model.*
 import com.gu.pandomainauth.service.CookieUtils.CookieIntegrityFailure.SignatureNotValid
 import org.scalatest.freespec.AnyFreeSpec
@@ -40,11 +40,23 @@ class ApiEndpointAuthStatusHandlerTest extends AnyFreeSpec with Matchers {
     }
 
     "allow access, suggesting a credential refresh, if the auth cookie is in the grace period" in {
-      planFor(GracePeriod(authedUser)) shouldBe Plan(AllowAccess(user), Some(CredentialRefreshing(suggest = true)))
+      planFor(GracePeriod(authedUser)) shouldBe Plan(AllowAccess(user), Some(AuthAccepted(CredentialRefreshing(suggest = true))))
     }
 
     "allow access, without suggesting a credential refresh, if the user is freshly authenticated" in {
-      planFor(Authenticated(authedUser)) shouldBe Plan(AllowAccess(user), Some(CredentialRefreshing(suggest = false)))
+      planFor(Authenticated(authedUser)) shouldBe Plan(AllowAccess(user), Some(AuthAccepted(CredentialRefreshing(suggest = false))))
+    }
+
+    "allow access, and persist a new auth cookie, if the user's authorisation in this system isn't in the cookie already" in {
+      val userAuthorisedInThisSystem = authedUser.copy(authenticatedIn = Set("workflow", "composer"))
+
+      ApiEndpointAuthStatusHandler.planForAuthStatus(exampleApiRequestUrl, AuthPersistenceStatus(
+        Authenticated(userAuthorisedInThisSystem),
+        systemsAuthorisationsCurrentlyPersistedWithUser = Set("workflow")
+      )) shouldBe Plan(AllowAccess(user), Some(AuthAccepted(
+        CredentialRefreshing(suggest = false),
+        persistAuth = Some(PersistAuth(userAuthorisedInThisSystem))
+      )))
     }
   }
 }

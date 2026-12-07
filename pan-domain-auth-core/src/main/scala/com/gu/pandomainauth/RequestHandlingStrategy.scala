@@ -2,7 +2,7 @@ package com.gu.pandomainauth
 
 import com.gu.pandomainauth.ResponseModification.CookieChanges
 import com.gu.pandomainauth.internal.planning.*
-import com.gu.pandomainauth.internal.planning.ApiEndpoint.{AuthExpired, CredentialRefreshing, NoAuthentication, WipeAuthCookie}
+import com.gu.pandomainauth.internal.planning.ApiEndpoint.{AuthAccepted, AuthExpired, CredentialRefreshing, NoAuthentication, WipeAuthCookie}
 import com.gu.pandomainauth.model.*
 import com.gu.pandomainauth.oauth.{OAuthState, OAuthUrl}
 
@@ -63,6 +63,9 @@ object ApiEndpointAuthStatusHandler extends AuthStatusHandler[ApiEndpoint.RespTy
     case InvalidCookie(_) => Plan(NoAuthentication, Some(WipeAuthCookie))
     case com.gu.pandomainauth.model.NotAuthorized(_) => Plan(ApiEndpoint.NotAuthorized)
     case acceptable: AcceptableAuthForApiRequests =>
-      Plan(AllowAccess(acceptable.authedUser.user), Some(CredentialRefreshing(suggest = acceptable.shouldBeRefreshed)))
+      Plan(AllowAccess(acceptable.authedUser.user), Some(AuthAccepted(
+        CredentialRefreshing(suggest = acceptable.shouldBeRefreshed),
+        persistAuth = Option.when(authPersistenceStatus.hasUnpersistedSystemAuthorisations)(PersistAuth(acceptable.authedUser))
+      )))
   }
 }
