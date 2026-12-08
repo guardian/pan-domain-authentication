@@ -20,6 +20,7 @@ class AuthStatusFromRequest(
       errorAuthStatus => AuthPersistenceStatus(errorAuthStatus, systemsAuthorisationsCurrentlyPersistedWithUser = Set.empty),
       persistedAuthedUser => {
         val forceExpiry = false // TODO - see https://github.com/guardian/pan-domain-authentication/pull/177
+        AuthPersistenceStatus(
           effectiveAuthStatus = includingThisSystemIfAuthorised(
             PanDomain.checkStatus(persistedAuthedUser, systemAuthorisation, apiGracePeriod, forceExpiry)
           ),

@@ -4,17 +4,18 @@ import com.gu.pandomainauth.model.{Authenticated, AuthenticatedUser, CookieSetti
 import com.gu.pandomainauth.service.CookieUtils.generateCookieData
 import com.gu.pandomainauth.service.CryptoConf.SigningAndVerification
 import com.gu.pandomainauth.service.KeyPair
-import com.gu.pandomainauth.{CookieReader, PageRequest, SystemAuthorisation}
+import com.gu.pandomainauth.internal.planning.ApiEndpoint.AuthAccepted
+import com.gu.pandomainauth.{ApiEndpointAuthStatusHandler, CookieReader, PageEndpointAuthStatusHandler, PageRequest, SystemAuthorisation}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.Inside
+import org.scalatest.{Inside, OptionValues}
 
 import java.net.URI
 import java.security.KeyPairGenerator
 import java.time.Instant
 import java.time.temporal.ChronoUnit.{HOURS, MINUTES}
 
-class AuthStatusFromRequestTest extends AnyFreeSpec with Matchers with Inside {
+class AuthStatusFromRequestTest extends AnyFreeSpec with Matchers with Inside with OptionValues {
 
   private val keys = {
     val javaKeyPair = KeyPairGenerator.getInstance("RSA").generateKeyPair()
@@ -72,6 +73,39 @@ class AuthStatusFromRequestTest extends AnyFreeSpec with Matchers with Inside {
     "should not add this system for a user who isn't authorised in it" in {
       authStatusFromRequest(validateUser = _ => false).authStatusFor(requestWithCookieFor(authenticatedIn = Set("workflow")))
         .hasUnpersistedSystemAuthorisations shouldBe false
+    }
+  }
+
+  "Planning a request, from a cookie that doesn't yet record this system" - {
+    implicit val authStatus: AuthStatusFromRequest = authStatusFromRequest()
+    val request = requestWithCookieFor(authenticatedIn = Set("workflow"))
+
+    "should re-issue the auth cookie, recording this system, for a page endpoint" in {
+      val plan = new AuthPlanner(new PageEndpointAuthStatusHandler((state, _) => URI.create(s"https://oauth.example.com/?state=${state.value}")))
+        .planFor(request)
+
+      inside(plan) {
+        case Plan(AllowAccess(_), Some(PersistAuth(user, None))) => user.authenticatedIn shouldBe Set("workflow", "composer")
+      }
+    }
+
+    "should re-issue the auth cookie, recording this system, for an API endpoint" in {
+      val plan = new AuthPlanner(ApiEndpointAuthStatusHandler).planFor(request)
+
+      inside(plan) {
+        case Plan(AllowAccess(_), Some(AuthAccepted(_, Some(PersistAuth(user, None))))) =>
+          user.authenticatedIn shouldBe Set("workflow", "composer")
+      }
+    }
+
+    "should not re-issue the auth cookie once it records this system" in {
+      val requestFromRecordedSystem = requestWithCookieFor(authenticatedIn = Set("workflow", "composer"))
+
+      new AuthPlanner(new PageEndpointAuthStatusHandler((_, _) => URI.create("https://oauth.example.com/")))
+        .planFor(requestFromRecordedSystem).respMod shouldBe None
+      inside(new AuthPlanner(ApiEndpointAuthStatusHandler).planFor(requestFromRecordedSystem).respMod.value) {
+        case AuthAccepted(_, persistAuth) => persistAuth shouldBe None
+      }
     }
   }
 }

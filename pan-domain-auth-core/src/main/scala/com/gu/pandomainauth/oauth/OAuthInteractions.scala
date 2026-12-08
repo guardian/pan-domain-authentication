@@ -24,7 +24,7 @@ object OAuthInteractions {
       OAuthUrl(
         oAuthSettings.clientId,
         appSpecifics.authCallbackUrl,
-        organizationDomain = Some("guardian.co.uk"), // TODO configure this via oAuthSettings, ie the .settings file
+        organizationDomain = oAuthSettings.organizationDomain,
         authorizationEndpoint = () => discoveryDocument().authorizationEndpoint
       ),
       new OAuthCodeToUser(

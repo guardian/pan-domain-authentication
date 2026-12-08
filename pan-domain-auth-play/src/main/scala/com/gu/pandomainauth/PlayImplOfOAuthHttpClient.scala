@@ -22,17 +22,20 @@ class PlayImplOfOAuthHttpClient(ws: WSClient)(implicit ec: ExecutionContext) ext
   override def httpGet(uri: URI, httpHeaders: Map[String, String]): Future[String] =
     ws.url(uri.toString).withHttpHeaders(httpHeaders.toSeq: _*).get().map(oAuthResponse)
 
-  private def oAuthResponse[T](r: WSResponse): String = r.status match {
-    case errorCode if errorCode >= 400 =>
-      // try to get error if we received an error doc (Google does this)
+  private def oAuthResponse(r: WSResponse): String =
+    if (r.status >= 400) throw new OAuthException(PlayImplOfOAuthHttpClient.errorMessageFor(r.status, r.body))
+    else r.body 
+}
 
-      Try(read[Error](r.body: String)).toOption.map {
-        case Error(message, errorType, errorDescription) =>
-          throw new OAuthException(s"Error when calling OAuth provider: $message, type: $errorType, description: $errorDescription")
-      }.getOrElse {
-        throw new OAuthException(s"Unknown error when calling OAuth provider [status=$errorCode, body=${r.body}]")
-      }
-    case normal => r.body
-  }
+object PlayImplOfOAuthHttpClient {
+  /**
+   * Google may return an error document, with the details nested under an `error` field, eg
+   * `{"error": {"code": 401, "message": "...", "errors": [...]}}`
+   */
+  def errorMessageFor(status: Int, body: String): String =
+    Try(read[Error](ujson.read(body)("error"))).fold(
+      _ => s"Unknown error when calling OAuth provider [status=$status, body=$body]",
+      error => s"Error when calling OAuth provider: ${error.message}"
+    )
 }
 
