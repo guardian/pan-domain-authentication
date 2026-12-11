@@ -262,14 +262,21 @@ The default `ApiAuthAction` error responses returns sensible status codes but no
 
 To customise the responses (code and body) of an authenticated API,
 you can provide your own implementation of the `AbstractApiAuthAction`
-trait that provides the various abstract result properties:
+trait that overrides `apiResponses`. This is given the status code Panda would
+otherwise send - 401 (not authenticated, or invalid cookie), 419 (auth expired)
+or 403 (not authorised). Any cookie changes Panda needs (eg wiping an invalid
+auth cookie) are still applied to your response:
 
 ``` scala
+import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter.ApiResponseAdapter
+
 object VerboseAPIAuthAction extends AbstractApiAuthAction {
-  val notAuthenticatedResult: Result = Unauthorized(errorResponse("Not authenticated"))
-  val invalidCookieResult: Result    = notAuthenticatedResult
-  val expiredResult: Result          = Forbidden(errorResponse("Session expired"))
-  val notAuthorizedResult: Result    = Forbidden(errorResponse("Not authorized"))
+  override def apiResponses: ApiResponseAdapter[Result] = statusCode => statusCode.code match {
+    case 401 => Unauthorized(errorResponse("Not authenticated"))
+    case 419 => Forbidden(errorResponse("Session expired"))
+    case 403 => Forbidden(errorResponse("Not authorized"))
+    case other => Status(other)(errorResponse(statusCode.message))
+  }
 
   private def errorResponse(msg: String) = Json.obj("error" -> msg)
 }

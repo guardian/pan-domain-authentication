@@ -123,7 +123,7 @@ trait AuthActions {
         BadRequest(s"Bad OAuth callback: $payloadFailure")
     },
     cookieResponses,
-    showUnauthedMessage("logged out")
+    () => showUnauthedMessage("logged out")
   )
   
   /**
@@ -188,15 +188,22 @@ trait AuthActions {
   object APIAuthAction extends AbstractApiAuthAction
 
   /**
-    * Abstraction for API auth actions allowing to mix in custom results for each of the different error scenarios.
+    * Abstraction for API auth actions allowing custom results for the different error scenarios - override
+    * `apiResponses` to customise them.
     */
   trait AbstractApiAuthAction extends AuthenticationAction {
 
     override def parser: BodyParser[AnyContent]               = AuthActions.this.controllerComponents.parsers.default
     override protected def executionContext: ExecutionContext = AuthActions.this.controllerComponents.executionContext
 
-    val apiEndpointAuth: EndpointAuth[RequestHeader, Result, Future] = 
-      ApiEndpointAuth(PlayFrameworkAdapter.responseModifier, PlayFrameworkAdapter.ApiResponses, cookieResponses)
+    /**
+      * Produces the response when access is denied - 401 (not authenticated, or invalid cookie), 419 (auth expired) or
+      * 403 (not authorised). Any cookie changes Panda needs (eg wiping an invalid auth cookie) are applied afterwards.
+      */
+    def apiResponses: ApiResponseAdapter[Result] = PlayFrameworkAdapter.ApiResponses
+
+    lazy val apiEndpointAuth: EndpointAuth[RequestHeader, Result, Future] =
+      ApiEndpointAuth(PlayFrameworkAdapter.responseModifier, apiResponses, cookieResponses)
 
     def authenticateRequest(request: RequestHeader)(produceResultGivenAuthedUser: User => Future[Result]): Future[Result] =
       apiEndpointAuth.authenticateRequest(request)(produceResultGivenAuthedUser)

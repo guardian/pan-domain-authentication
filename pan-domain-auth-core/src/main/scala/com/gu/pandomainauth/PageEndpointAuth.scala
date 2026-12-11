@@ -40,7 +40,7 @@ class PageEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
   responseModifier: ResponseModifier[Resp],
   responseAdapter: WebFrameworkAdapter.PageResponseAdapter[Resp],
   cookieResponses: CookieResponses,
-  logoutResponse: Resp
+  logoutResponse: () => Resp
 ) extends AbstractEndpointAuth[Req, PageEndpoint.RespType, PageEndpoint.RespMod, Resp, F](cookieResponses.pageEndpoint, responseModifier, pagePlanners.auth)
   with EndpointAuth.Page[Req, Resp, F] {
 
@@ -61,7 +61,7 @@ class PageEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
     plan.respMod.fold(resp)(respMod => responseModifier(cookieResponses.oAuthCallbackEndpoint(respMod))(resp))
   }
   
-  def processLogout(): Resp = modifyResponseWith(PageEndpoint.Logout)(logoutResponse)
+  def processLogout(): Resp = modifyResponseWith(PageEndpoint.Logout)(logoutResponse())
 
 }
 
