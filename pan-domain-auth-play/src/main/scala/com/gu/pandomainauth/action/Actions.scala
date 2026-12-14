@@ -104,14 +104,21 @@ trait AuthActions {
     }
   )
 
+  /**
+   * Only created when first needed (ie when a user logs in), as creating it loads a key from S3.
+   */
+  lazy val multifactorChecker: Option[Google2FAGroupChecker] = settings.google2FAGroupSettings.map {
+    new Google2FAGroupChecker(_, panDomainSettings.s3BucketLoader, applicationName)
+  }
+
   private lazy val cookieResponses: CookieResponses = CookieResponses(panDomainSettings)
 
   lazy val pageEndpointAuth: EndpointAuth.Page[RequestHeader, Result, Future] = new PageEndpointAuth(
     PagePlanners(
       panDomainSettings,
       OAuthInteractions.AppSpecifics(oAuthHttpClient, URI.create(authCallbackUrl)),
-      settings.google2FAGroupSettings.map { google2FAGroupSettings =>
-        TwoFactorAuthChecker.wrapBlocking(new Google2FAGroupChecker(google2FAGroupSettings, panDomainSettings.s3BucketLoader, applicationName))
+      settings.google2FAGroupSettings.map { _ =>
+        TwoFactorAuthChecker.wrapBlocking(TwoFactorAuthChecker.deferredUntilFirstUse(multifactorChecker.get))
       },
       () => fetchedDiscoveryDocument.latestSuccess().getOrElse(DiscoveryDocument.GoogleDefaults)
     ),

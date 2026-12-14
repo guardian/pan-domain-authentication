@@ -29,6 +29,18 @@ object TwoFactorAuthChecker {
   
   def wrapBlocking(checker: TwoFactorAuthChecker[Id])(implicit ec: ExecutionContext): TwoFactorAuthChecker[Future] =
     (userEmail: String) => Future { blocking {checker.check(userEmail) } }
+
+  /**
+   * Defers creating the checker until a 2FA check is actually needed (ie when a user logs in), as creating
+   * it can be expensive or fail - eg [[Google2FAGroupChecker]] loads a service-account key from S3. This
+   * stops a problem with the checker from breaking requests that don't need it.
+   */
+  def deferredUntilFirstUse[F[_]](createChecker: => TwoFactorAuthChecker[F]): TwoFactorAuthChecker[F] =
+    new TwoFactorAuthChecker[F] {
+      private lazy val checker = createChecker
+
+      override def check(userEmail: String): F[Boolean] = checker.check(userEmail)
+    }
 }
 
 
