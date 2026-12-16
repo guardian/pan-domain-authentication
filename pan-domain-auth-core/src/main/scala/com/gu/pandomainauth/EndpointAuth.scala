@@ -1,6 +1,6 @@
 package com.gu.pandomainauth
 
-import com.gu.pandomainauth.model.User
+import com.gu.pandomainauth.model.{AuthenticationStatus, User}
 
 /**
  * This is the Panda API exposed to apps/frameworks (Play, Scalatra) that want to _invoke_ Panda authentication.
@@ -19,6 +19,12 @@ trait EndpointAuth[Req, Resp, F[_]] {
    * required, and may redirect if OAuth is required.
    */
   def authenticateRequest(request: Req)(produceResultGivenAuthedUser: User => F[Resp]): F[Resp]
+
+  /**
+   * The authentication status of the request, for apps that need more detail than `authenticateRequest`
+   * gives (eg when the user's auth expires). This does not check the request or modify the response in any way.
+   */
+  def authStatusFor(request: Req): AuthenticationStatus
 }
 
 object EndpointAuth {

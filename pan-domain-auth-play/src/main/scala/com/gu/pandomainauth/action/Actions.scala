@@ -124,7 +124,8 @@ trait AuthActions {
     ),
     PlayFrameworkAdapter.responseModifier,
     new PlayFrameworkAdapter.PageResponses {
-      override def handleNotAuthorised(user: User): Result = showUnauthedMessage(invalidUserMessage(user))
+      override def handleNotAuthorised(authenticatedUser: AuthenticatedUser): Result =
+        showUnauthedMessage(invalidUserMessage(authenticatedUser.user))
 
       override def handleBadOAuthCallback(payloadFailure: OAuthCallbackPlanner.PayloadFailure): Result = 
         BadRequest(s"Bad OAuth callback: $payloadFailure")

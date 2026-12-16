@@ -1,6 +1,7 @@
 package com.gu.pandomainauth.internal.planning
 
 import com.gu.pandomainauth.PageRequest
+import com.gu.pandomainauth.model.AuthenticationStatus
 
 /**
  * Converts a generic Panda-[[PageRequest]] into a [[Plan]] - specifying how Panda believes
@@ -19,4 +20,6 @@ class AuthPlanner[RespType, RespMod](authStatusHandler: AuthStatusHandler[RespTy
 ) extends Planner[RespType, RespMod] {
   def planFor(request: PageRequest): Plan[RespType, RespMod] =
     authStatusHandler.planForAuthStatus(request.requestUrl, request.authenticationStatus())
+
+  def authStatusFor(request: PageRequest): AuthenticationStatus = request.authenticationStatus().effectiveAuthStatus
 }

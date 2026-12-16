@@ -5,9 +5,11 @@ import cats.syntax.all.*
 import com.gu.pandomainauth.internal.planning.OAuthCallbackEndpoint.BadOAuthCallback
 import com.gu.pandomainauth.internal.planning.{AuthPlanner, AuthStatusFromRequest, NotAuthorized, PageEndpoint, Redirect, WithholdAccess}
 import com.gu.pandomainauth.oauth.*
-import com.gu.pandomainauth.service.TwoFactorAuthChecker
+import com.gu.pandomainauth.service.{Google2FAGroupChecker, TwoFactorAuthChecker}
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter.*
+
+import java.net.URI
 
 
 case class PagePlanners[F[_] : Monad](
@@ -33,6 +35,25 @@ object PagePlanners {
       OAuthInteractions(settingsRefresher.system, settingsRefresher.settings.oAuthSettings, appSpecifics, discoveryDocument),
       twoFactorAuthChecker
     )
+
+  /**
+   * Everything needed for an app that makes blocking HTTP calls (eg a Servlet/Scalatra app) - the Discovery
+   * Document is fetched when first needed, and the Google 2FA group check (if the Panda settings configure one)
+   * is only set up on the first login.
+   *
+   * @param appName used for initialising Google API clients for 2FA group checking
+   */
+  def forBlockingApp(
+    settingsRefresher: PanDomainAuthSettingsRefresher,
+    oAuthHttpClient: OAuthHttpClient[Id],
+    authCallbackUrl: URI,
+    appName: String
+  )(implicit authStatus: AuthStatusFromRequest): PagePlanners[Id] = PagePlanners[Id](
+    settingsRefresher,
+    OAuthInteractions.AppSpecifics(oAuthHttpClient, authCallbackUrl),
+    Google2FAGroupChecker.deferredFor(settingsRefresher, appName),
+    DiscoveryDocument.blockingCache(oAuthHttpClient, URI.create(settingsRefresher.settings.oAuthSettings.discoveryDocumentUrl))
+  )
 }
 
 class PageEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
@@ -45,7 +66,7 @@ class PageEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
   with EndpointAuth.Page[Req, Resp, F] {
 
   override def handleWithholdAccess(pandaResp: PageEndpoint.RespType with WithholdAccess): Resp = pandaResp match {
-    case NotAuthorized(user) => responseAdapter.handleNotAuthorised(user.user)
+    case NotAuthorized(user) => responseAdapter.handleNotAuthorised(user)
     case Redirect(uri) => responseAdapter.handleRedirect(uri)
   }
 
@@ -53,7 +74,7 @@ class PageEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
     plan <- pagePlanners.oAuthCallback.planFor(request.asPandaRequest)
   } yield {
     val resp = plan.respType match {
-      case NotAuthorized(authenticatedUser) => responseAdapter.handleNotAuthorised(authenticatedUser.user)
+      case NotAuthorized(authenticatedUser) => responseAdapter.handleNotAuthorised(authenticatedUser)
       case Redirect(uri) => responseAdapter.handleRedirect(uri)
       case BadOAuthCallback(payloadFailure) => responseAdapter.handleBadOAuthCallback(payloadFailure)
     }
