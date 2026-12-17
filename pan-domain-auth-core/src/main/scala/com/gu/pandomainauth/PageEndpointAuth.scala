@@ -66,7 +66,7 @@ class PageEndpointAuth[Req: RequestAdapter, Resp, F[_] : Monad](
   with EndpointAuth.Page[Req, Resp, F] {
 
   override def handleWithholdAccess(pandaResp: PageEndpoint.RespType with WithholdAccess): Resp = pandaResp match {
-    case NotAuthorized(user) => responseAdapter.handleNotAuthorised(user)
+    case NotAuthorized(authenticatedUser) => responseAdapter.handleNotAuthorised(authenticatedUser)
     case Redirect(uri) => responseAdapter.handleRedirect(uri)
   }
 

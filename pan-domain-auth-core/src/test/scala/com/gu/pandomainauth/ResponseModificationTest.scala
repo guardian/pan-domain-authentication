@@ -5,8 +5,6 @@ import com.gu.pandomainauth.ResponseModification.CookieChanges.{CookieValue, Nam
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
-import scala.concurrent.duration.*
-
 class ResponseModificationTest extends AnyFreeSpec with Matchers {
 
   "CookieChanges.setCookieHeaders" - {

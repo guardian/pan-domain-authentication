@@ -22,7 +22,7 @@ trait EndpointAuth[Req, Resp, F[_]] {
 
   /**
    * The authentication status of the request, for apps that need more detail than `authenticateRequest`
-   * gives (eg when the user's auth expires). This does not check the request or modify the response in any way.
+   * gives (eg when the user's auth expires). This only inspects the request; it does not reject/redirect it or modify the response in any way.
    */
   def authStatusFor(request: Req): AuthenticationStatus
 }
