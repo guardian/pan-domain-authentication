@@ -18,7 +18,14 @@ import scala.concurrent.duration.FiniteDuration
 case class ResponseModification(
   cookies: Option[CookieChanges] = None,
   responseHeaders: Map[String, String] = Map.empty
-)
+) {
+  /**
+   * All the modifications as plain HTTP response headers, with cookie changes as `Set-Cookie` headers - for
+   * web frameworks that don't have a suitable cookie type (eg `javax.servlet.http.Cookie` can't set `SameSite`).
+   */
+  def asHttpHeaders: Seq[(String, String)] =
+    responseHeaders.toSeq ++ cookies.toSeq.flatMap(_.setCookieHeaders).map("Set-Cookie" -> _)
+}
 
 object ResponseModification {
   def apply(c: CookieChanges): ResponseModification = ResponseModification(cookies = Some(c))
@@ -29,10 +36,27 @@ object ResponseModification {
   case class CookieChanges(
     setCookies: Map[NameAndDomain, CookieValue] = Map.empty,
     wipeCookies: Set[NameAndDomain] = Set.empty
-  )
+  ) {
+    /**
+     * The values of the `Set-Cookie` headers that make these changes. Cookies are wiped by setting them
+     * empty, with `Max-Age=0`.
+     */
+    def setCookieHeaders: Seq[String] =
+      setCookies.toSeq.map { case (nameAndDomain, cookieValue) =>
+        CookieChanges.setCookieHeader(nameAndDomain, cookieValue.value, cookieValue.maxAge.map(_.toSeconds), cookieValue.crossSite)
+      } ++ wipeCookies.toSeq.map(CookieChanges.setCookieHeader(_, "", maxAgeSeconds = Some(0), crossSite = false))
+  }
 
   object CookieChanges {
     val NoChanges = CookieChanges()
+
+    private def setCookieHeader(nameAndDomain: NameAndDomain, value: String, maxAgeSeconds: Option[Long], crossSite: Boolean): String = (
+      Seq(s"${nameAndDomain.name}=$value", "Path=/") ++
+        nameAndDomain.domain.map(domain => s"Domain=$domain") ++
+        maxAgeSeconds.map(maxAge => s"Max-Age=$maxAge") ++
+        Seq("Secure", "HttpOnly") ++
+        Option.when(crossSite)("SameSite=None")
+    ).mkString("; ")
 
     /**
      * @param maxAge    if populated, how long the browser should keep the cookie. If empty, the cookie is a session

@@ -4,17 +4,19 @@ import cats.Id
 import com.gu.pandomainauth.ResponseModification.CookieChanges
 import com.gu.pandomainauth.ResponseModification.CookieChanges.NameAndDomain
 import com.gu.pandomainauth.internal.planning.AuthStatusFromRequest
-import com.gu.pandomainauth.model.{CookieSettings, OAuthSettings, User}
+import com.gu.pandomainauth.model.{Authenticated, AuthenticatedUser, CookieSettings, NotAuthenticated, OAuthSettings, User}
 import com.gu.pandomainauth.oauth.OAuthCallbackPlanner.PayloadFailure
 import com.gu.pandomainauth.oauth.{DiscoveryDocument, OAuthHttpClient, OAuthInteractions}
 import com.gu.pandomainauth.service.CryptoConf.SigningAndVerification
-import com.gu.pandomainauth.service.KeyPair
+import com.gu.pandomainauth.service.{CookieUtils, KeyPair}
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter.{PageResponseAdapter, RequestAdapter, ResponseModifier}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.net.URI
 import java.security.KeyPairGenerator
+import java.time.Instant
+import java.time.temporal.ChronoUnit.HOURS
 
 class PageEndpointAuthTest extends AnyFreeSpec with Matchers {
 
@@ -42,7 +44,7 @@ class PageEndpointAuthTest extends AnyFreeSpec with Matchers {
 
   private val responseAdapter: PageResponseAdapter[StubResponse] = new PageResponseAdapter[StubResponse] {
     override def handleRedirect(redirect: URI): StubResponse = StubResponse(s"redirect to $redirect")
-    override def handleNotAuthorised(user: User): StubResponse = StubResponse("not authorised")
+    override def handleNotAuthorised(authenticatedUser: AuthenticatedUser): StubResponse = StubResponse("not authorised")
     override def handleBadOAuthCallback(payloadFailure: PayloadFailure): StubResponse = StubResponse("bad callback")
   }
 
@@ -61,6 +63,24 @@ class PageEndpointAuthTest extends AnyFreeSpec with Matchers {
     new CookieResponses(cookieSettings, () => keys, system = "composer", domain = "example.com"),
     logoutResponse
   )
+
+  "authStatusFor" - {
+    val pageEndpointAuth = pageEndpointAuthWithLogoutResponse(() => StubResponse("logged out"))
+
+    "should report a request with no auth cookie as not authenticated" in {
+      pageEndpointAuth.authStatusFor(PageRequest(URI.create("/page"), cookies = Map.empty)) shouldBe NotAuthenticated
+    }
+
+    "should report a request with a valid auth cookie as authenticated, by that user" in {
+      val user = AuthenticatedUser(User("Test", "User", "test.user@example.com", None), "composer", Set("composer"), Instant.now().plus(1, HOURS), multiFactor = true)
+      val request = PageRequest(URI.create("/page"), cookies = Map("auth-cookie-name" -> CookieUtils.generateCookieData(user, keys)))
+
+      pageEndpointAuth.authStatusFor(request) match {
+        case Authenticated(authedUser) => authedUser.user shouldBe user.user
+        case other => fail(s"Expected Authenticated, got $other")
+      }
+    }
+  }
 
   "Page endpoint logout" - {
     "should only produce the app's logout response when a logout is actually processed, and afresh for each logout" in {

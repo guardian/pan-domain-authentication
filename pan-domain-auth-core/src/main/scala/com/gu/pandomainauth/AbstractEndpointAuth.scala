@@ -4,7 +4,7 @@ import cats._
 import cats.data._
 import cats.syntax.all._
 import com.gu.pandomainauth.internal.planning.{AllowAccess, AuthPlanner, WithholdAccess}
-import com.gu.pandomainauth.model.User
+import com.gu.pandomainauth.model.{AuthenticationStatus, User}
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter
 import com.gu.pandomainauth.webframeworks.WebFrameworkAdapter.{RequestAdapter, RichRequest}
 
@@ -32,6 +32,8 @@ abstract class AbstractEndpointAuth[
 
     plan.respMod.fold(respF)(respMod => respF.map(modifyResponseWith(respMod)))
   }
+
+  def authStatusFor(request: Req): AuthenticationStatus = authPlanner.authStatusFor(request.asPandaRequest)
 
   def handleWithholdAccess(pandaResp: RespType with WithholdAccess): Resp
 }

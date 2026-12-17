@@ -1,11 +1,13 @@
 package com.gu.pandomainauth.oauth
 
-import cats.Monad
+import cats.{Id, Monad}
 import cats.syntax.all.*
+import org.slf4j.LoggerFactory
 import upickle.default.*
 import upickle.implicits.key
 
 import java.net.URI
+import scala.util.control.NonFatal
 
 case class DiscoveryDocument(
   @key("authorization_endpoint") authorizationEndpoint: URI,
@@ -43,4 +45,31 @@ object DiscoveryDocument {
    */
   def fetch[F[_] : Monad](httpClient: OAuthHttpClient[F], uri: URI): F[DiscoveryDocument] =
     httpClient.httpGet(uri, httpHeaders = Map.empty).map(read[DiscoveryDocument](_))
+
+  /**
+   * For apps that make blocking HTTP calls: fetches the Discovery Document when it's first needed (ie on the
+   * first login) and keeps it. Only one fetch can run at a time; cached reads don't take the lock.
+   * If a fetch fails, [[GoogleDefaults]] are used, and the fetch is retried the next time the Discovery Document is needed.
+   */
+  def blockingCache(httpClient: OAuthHttpClient[Id], uri: URI): () => DiscoveryDocument = new (() => DiscoveryDocument) {
+    private val logger = LoggerFactory.getLogger(classOf[DiscoveryDocument])
+
+    @volatile private var fetched: Option[DiscoveryDocument] = None
+
+    override def apply(): DiscoveryDocument = fetched.getOrElse {
+      synchronized {
+        fetched.getOrElse {
+          try {
+            val document = fetch[Id](httpClient, uri)
+            fetched = Some(document)
+            document
+          } catch {
+            case NonFatal(e) =>
+              logger.warn("Failed to fetch OAuth Discovery Document, using Google defaults until a retry succeeds", e)
+              GoogleDefaults
+          }
+        }
+      }
+    }
+  }
 }

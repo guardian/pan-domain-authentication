@@ -2,7 +2,7 @@ package com.gu.pandomainauth.webframeworks
 
 import cats.Endo
 import com.gu.pandomainauth.internal.planning.ApiEndpoint.HttpStatusCode
-import com.gu.pandomainauth.model.User
+import com.gu.pandomainauth.model.AuthenticatedUser
 import com.gu.pandomainauth.oauth.OAuthCallbackPlanner.PayloadFailure
 import com.gu.pandomainauth.{PageRequest, ResponseModification}
 
@@ -31,7 +31,11 @@ object WebFrameworkAdapter {
   trait PageResponseAdapter[Resp] {
     def handleRedirect(redirect: URI): Resp
 
-    def handleNotAuthorised(user: User): Resp //  'User' is better than 'AuthenticatedUser' here
+    /**
+     * @param authenticatedUser the user who failed authorisation - including eg their 2FA status, so that the
+     *                          app can explain why they were refused
+     */
+    def handleNotAuthorised(authenticatedUser: AuthenticatedUser): Resp
 
     def handleBadOAuthCallback(payloadFailure: PayloadFailure): Resp
   }

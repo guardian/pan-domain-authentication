@@ -9,7 +9,7 @@ import com.google.api.services.directory.model.Groups
 import com.google.api.services.directory.{Directory, DirectoryScopes}
 import com.google.auth.http.HttpCredentialsAdapter
 import com.google.auth.oauth2.ServiceAccountCredentials
-import com.gu.pandomainauth.S3BucketLoader
+import com.gu.pandomainauth.{PanDomainAuthSettingsRefresher, S3BucketLoader}
 import com.gu.pandomainauth.model.{AuthenticatedUser, Google2FAGroupSettings}
 import org.slf4j.LoggerFactory
 
@@ -96,4 +96,17 @@ class Google2FAGroupChecker(config: Google2FAGroupSettings, s3BucketLoader: S3Bu
     hasGroup(userEmail, config.multifactorGroupId)
 
   override def check(userEmail: String): Boolean = checkMultifactor(userEmail)
+}
+
+object Google2FAGroupChecker {
+  /**
+   * A 2FA checker for the Google 2FA group in the Panda settings, if they configure one. Creating the checker
+   * loads a service-account key from S3, so it's deferred until the first 2FA check (ie the first login).
+   */
+  def deferredFor(settingsRefresher: PanDomainAuthSettingsRefresher, appName: String): Option[TwoFactorAuthChecker[Id]] =
+    settingsRefresher.settings.google2FAGroupSettings.map { google2FAGroupSettings =>
+      TwoFactorAuthChecker.deferredUntilFirstUse[Id](
+        new Google2FAGroupChecker(google2FAGroupSettings, settingsRefresher.s3BucketLoader, appName)
+      )
+    }
 }
